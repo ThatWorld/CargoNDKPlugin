@@ -13,7 +13,7 @@ class EnvironmentMap : LinkedHashMap<String, List<String>> {
 
     override fun put(key: String, value: List<String>): List<String> = super.put(key, value) ?: emptyList()
 
-    fun joinValues(separator: String = ""): Map<String, String> {
+    fun joinValues(separator: String = " "): Map<String, String> {
         return mapValues { entry ->
             entry.value.joinToString(separator)
         }
