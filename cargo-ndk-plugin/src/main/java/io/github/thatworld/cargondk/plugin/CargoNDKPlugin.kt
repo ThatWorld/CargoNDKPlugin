@@ -150,23 +150,24 @@ class CargoNDKPlugin : Plugin<Project> {
         if (!cargoToml.exists() && !cargoToml.isFile)
             throw GradleException(
                 "`Cargo.toml` not found in ${cargoToml.absolutePath}, " +
-                        "Please ensure that the \n\tcargoNdk {\n\t\tsource = \"..\" \n\t}\ndirectory is correctly set up in `build.gradle`."
+                        "Please ensure that the \n\tcargoNdk {\n\t\tsource = \"<you-path>\" \n\t}\ndirectory is correctly set up in `build.gradle`."
             )
 
         // parse the Cargo.toml file
-        return Toml(
-            inputConfig = TomlInputConfig(
-                ignoreUnknownNames = true,
-            )
-        ).decodeFromString<CargoToml>(
-            getManifestFile(rustSource, manifestPath)
-                .readText()
-        ).also { toml ->
-            if (!toml.lib.crateType.contains("cdylib"))
-                throw GradleException(
-                    "`Cargo.toml` in ${cargoToml.absolutePath} " +
-                            "must contain `crate-type = [\"cdylib\"]` in [lib] section."
+        return try {
+            Toml(
+                inputConfig = TomlInputConfig(
+                    ignoreUnknownNames = true,
                 )
+            ).decodeFromString<CargoToml>(
+                getManifestFile(rustSource, manifestPath)
+                    .readText()
+            )
+        } catch (t: Throwable) {
+            throw Exception(
+                "`Cargo.toml` in ${cargoToml.absolutePath} " +
+                        "must contain `name=<module-name> in [package]` and `crate-type = [\"cdylib\"]` in [lib] section.",
+            )
         }
     }
 }

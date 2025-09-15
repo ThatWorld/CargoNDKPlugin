@@ -1,5 +1,6 @@
 package io.github.thatworld.cargondk.plugin.task
 
+import io.github.thatworld.cargondk.plugin.EnvironmentMap
 import io.github.thatworld.cargondk.plugin.bean.CargoToml
 import org.gradle.api.DefaultTask
 import org.gradle.api.tasks.Input
@@ -33,7 +34,7 @@ open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOper
     var platform: Int = 21
 
     @get:Input
-    lateinit var environment: Map<String, String>
+    lateinit var environment: EnvironmentMap
 
     @get:Input
     lateinit var args: Set<String>
@@ -176,7 +177,7 @@ open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOper
             execOps.exec { exec ->
                 exec.commandLine = compileCommand
                 exec.workingDir = rustSourceFile
-                exec.environment.putAll(environment)
+                exec.environment.putAll(environment.joinValues())
             }
         } catch (e: Exception) {
             throw RuntimeException("cargo-ndk failed to run, please check the error message: $errorStream")

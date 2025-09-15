@@ -47,7 +47,7 @@ open class CargoNDKExtension {
      *
      * more please see: https://github.com/bbqsrc/cargo-ndk?tab=readme-ov-file#cargo-ndk-specific-environment-variables
      */
-    val environment: MutableMap<String, String> = mutableMapOf()
+    val environment: EnvironmentMap = EnvironmentMap()
 
     /**
      * The arguments to pass to the `cargo ndk` command.

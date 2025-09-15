@@ -4,11 +4,15 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("io.github.thatworld.cargondk") version "0.0.4"
+    id("io.github.thatworld.cargondk") version "0.0.6"
 }
 
 cargoNdk {
-    // some..
+    environment["RUSTFLAGS"] += listOf(
+        "--remap-path-prefix ${project.rootDir}=",
+        "--remap-path-prefix ${System.getenv("CARGO_HOME")}=",
+        "--remap-path-prefix ${System.getenv("RUSTUP_HOME")}="
+    )
 }
 
 android {
