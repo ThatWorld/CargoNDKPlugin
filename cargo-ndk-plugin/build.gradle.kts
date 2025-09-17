@@ -35,7 +35,7 @@ gradlePlugin {
 }
 
 mavenPublishing {
-    coordinates("io.github.thatworld", "cargondk", "0.0.7")
+    coordinates("io.github.thatworld", "cargondk", "0.0.8")
 
     pom {
         name.set("cargo-ndk-plugin")

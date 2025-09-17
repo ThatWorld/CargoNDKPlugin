@@ -90,9 +90,9 @@ class CargoNDKPlugin : Plugin<Project> {
                     task.finalizedBy("cargoNDKReleaseCompile")
                 }
                 tasks.findByName("stripReleaseDebugSymbols")
-                    ?.dependsOn("cargoNDKDebugCompile")
+                    ?.dependsOn("cargoNDKReleaseCompile")
                 tasks.findByName("copyReleaseJniLibsProjectOnly")
-                    ?.dependsOn("cargoNDKDebugCompile")
+                    ?.dependsOn("cargoNDKReleaseCompile")
 
                 // clean
                 tasks.findByName("clean")
