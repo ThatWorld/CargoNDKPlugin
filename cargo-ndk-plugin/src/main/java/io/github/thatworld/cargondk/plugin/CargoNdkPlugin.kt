@@ -2,11 +2,11 @@ package io.github.thatworld.cargondk.plugin
 
 import com.akuleshov7.ktoml.Toml
 import com.akuleshov7.ktoml.TomlInputConfig
+import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.variant.AndroidComponentsExtension
-import com.android.build.gradle.BaseExtension
 import io.github.thatworld.cargondk.plugin.bean.CargoToml
-import io.github.thatworld.cargondk.plugin.task.CargoNDKCleanTask
-import io.github.thatworld.cargondk.plugin.task.CargoNDKCompileTask
+import io.github.thatworld.cargondk.plugin.task.CargoNdkCleanTask
+import io.github.thatworld.cargondk.plugin.task.CargoNdkCompileTask
 import kotlinx.serialization.decodeFromString
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
@@ -19,39 +19,41 @@ fun String.variantFormat(variant: String): String {
         .replace("{Variant}", variant.replaceFirstChar { it.uppercase() })
 }
 
-class CargoNDKPlugin : Plugin<Project> {
+class CargoNdkPlugin : Plugin<Project> {
     val extensionName = "cargoNdk"
 
     override fun apply(target: Project) {
         with(target) {
-            // check if the project is an Android application module
-            val appModuleExtension = extensions.getByType(BaseExtension::class.java)
-                ?: throw GradleException("$name plugin must be used with android plugin.")
-            extensions.create(extensionName, CargoNDKExtension::class.java)
+            val appModuleExtension = extensions.getByType(CommonExtension::class.java)
+            extensions.create(extensionName, CargoNdkExtension::class.java)
 
             // register tasks for each variant
             val componentsExtension = extensions.getByType(AndroidComponentsExtension::class.java)
             componentsExtension.onVariants { variant ->
-                val cargoNDKExtension = extensions.getByType(CargoNDKExtension::class.java)
-                val abiFilters = appModuleExtension.defaultConfig.ndk.abiFilters
-                val rustSource = cargoNDKExtension.source
-                val manifestPath = cargoNDKExtension.manifestPath
-                val environment = cargoNDKExtension.environment
-                val output = cargoNDKExtension.output
-                val platform = cargoNDKExtension.platform
-                val args = cargoNDKExtension.args
-                val release = cargoNDKExtension.release
+                val cargoNdkExtension = extensions.getByType(CargoNdkExtension::class.java)
+                val abiFilters = cargoNdkExtension.abiFilters
+                val ndkVersion = cargoNdkExtension.ndkVersion ?: appModuleExtension.ndkVersion
+                val ndkPath = cargoNdkExtension.ndkPath ?: ""
+                val rustSource = cargoNdkExtension.source
+                val manifestPath = cargoNdkExtension.manifestPath
+                val environment = cargoNdkExtension.environment
+                val output = cargoNdkExtension.output
+                val platform = cargoNdkExtension.platform
+                val args = cargoNdkExtension.args
+                val release = cargoNdkExtension.release
                 val cargoToml = parseCargoToml(rustSource, manifestPath)
 
                 val variantUpName = variant.name.replaceFirstChar { it.uppercase() }
                 tasks.register(
-                    "cargoNDK${variantUpName}Compile",
-                    CargoNDKCompileTask::class.java
+                    "cargoNdk${variantUpName}Compile",
+                    CargoNdkCompileTask::class.java
                 ) { task ->
-                    task.group = "Cargo NDK"
+                    task.group = "Cargo Ndk"
                     task.description = "Compiles the Rust project using cargo-ndk."
                     task.variantName = if (release) "release" else variant.name
                     task.abiFilters = abiFilters
+                    task.ndkVersion = ndkVersion
+                    task.ndkPath = ndkPath
                     task.rustSourceFile = getRustSourceFile(rustSource)
                     task.manifestFile = getManifestFile(rustSource, manifestPath)
                     task.outputFile = getOutputFile(output.variantFormat(variant.name))
@@ -65,11 +67,11 @@ class CargoNDKPlugin : Plugin<Project> {
             // after evaluate, we can access the tasks and variants
             afterEvaluate {
                 // register clean task
-                val cargoNDKExtension = extensions.getByType(CargoNDKExtension::class.java)
-                val rustSource = cargoNDKExtension.source
-                val cleanTarget = cargoNDKExtension.cleanTarget
-                tasks.register("cargoNDKClean", CargoNDKCleanTask::class.java) { task ->
-                    task.group = "Cargo NDK"
+                val cargoNdkExtension = extensions.getByType(CargoNdkExtension::class.java)
+                val rustSource = cargoNdkExtension.source
+                val cleanTarget = cargoNdkExtension.cleanTarget
+                tasks.register("cargoNdkClean", CargoNdkCleanTask::class.java) { task ->
+                    task.group = "Cargo Ndk"
                     task.description = "Cleans the output directory and optionally the Cargo build artifacts."
                     task.rustSourceFile = getRustSourceFile(rustSource)
                     task.cleanTarget = cleanTarget
@@ -78,25 +80,25 @@ class CargoNDKPlugin : Plugin<Project> {
 
                 // debug
                 tasks.named("mergeDebugNativeLibs") { task ->
-                    task.finalizedBy("cargoNDKDebugCompile")
+                    task.finalizedBy("cargoNdkDebugCompile")
                 }
                 tasks.findByName("stripDebugDebugSymbols")
-                    ?.dependsOn("cargoNDKDebugCompile")
+                    ?.dependsOn("cargoNdkDebugCompile")
                 tasks.findByName("copyDebugJniLibsProjectOnly")
-                    ?.dependsOn("cargoNDKDebugCompile")
+                    ?.dependsOn("cargoNdkDebugCompile")
 
                 // release
                 tasks.named("mergeReleaseNativeLibs") { task ->
-                    task.finalizedBy("cargoNDKReleaseCompile")
+                    task.finalizedBy("cargoNdkReleaseCompile")
                 }
                 tasks.findByName("stripReleaseDebugSymbols")
-                    ?.dependsOn("cargoNDKReleaseCompile")
+                    ?.dependsOn("cargoNdkReleaseCompile")
                 tasks.findByName("copyReleaseJniLibsProjectOnly")
-                    ?.dependsOn("cargoNDKReleaseCompile")
+                    ?.dependsOn("cargoNdkReleaseCompile")
 
                 // clean
                 tasks.findByName("clean")
-                    ?.dependsOn("cargoNDKClean")
+                    ?.dependsOn("cargoNdkClean")
             }
         }
     }

@@ -8,7 +8,7 @@ import org.gradle.process.ExecOperations
 import java.io.File
 import javax.inject.Inject
 
-open class CargoNDKCleanTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
+open class CargoNdkCleanTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
     @get:Input
     var cleanTarget: Boolean = false
 
@@ -20,7 +20,7 @@ open class CargoNDKCleanTask @Inject constructor(private val execOps: ExecOperat
      * This function deletes the compiled shared libraries from the output directory
      * and runs `cargo clean` if the `cleanTarget` flag is set to true
      */
-    fun cargoNDKClean(
+    fun cargoNdkClean(
         rustSourceFile: File,
         cleanTarget: Boolean,
     ) {
@@ -35,7 +35,7 @@ open class CargoNDKCleanTask @Inject constructor(private val execOps: ExecOperat
 
     @TaskAction
     fun clean() {
-        cargoNDKClean(
+        cargoNdkClean(
             rustSourceFile,
             cleanTarget
         )

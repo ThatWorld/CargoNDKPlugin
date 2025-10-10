@@ -14,7 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.inject.Inject
 
-open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
+open class CargoNdkCompileTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
     @get:Input
     lateinit var variantName: String
 
@@ -39,15 +39,37 @@ open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOper
     @get:Input
     lateinit var args: Set<String>
 
+    @get:Input
+    lateinit var ndkVersion: String
+
+    @get:Input
+    lateinit var ndkPath: String
+
     @get:Internal
     lateinit var cargoToml: CargoToml
+
+    /**
+     * Merge the environment variables for the cargo-ndk command.
+     */
+    private fun mergeEnvironment(): Map<String, String> {
+        if (ndkPath.trim().isNotEmpty()) {
+            environment["ANDROID_NDK_HOME"] = listOf(ndkPath)
+        } else {
+            val androidHome = System.getenv("ANDROID_HOME")
+            if (androidHome != null) {
+                environment["ANDROID_NDK_HOME"] = listOf("$androidHome${File.separator}ndk${File.separator}$ndkVersion")
+            }
+        }
+
+        return environment.joinValues()
+    }
 
     /**
      * Compile the Rust project using cargo-ndk.
      * This function checks if cargo and cargo-ndk are installed, installs them if necessary,
      * checks for required targets, and runs the cargo-ndk command to compile the project.
      */
-    fun cargoNDKCompile(
+    fun cargoNdkCompile(
         cargoToml: CargoToml,
         abiFilters: Set<String>,
         variantName: String,
@@ -177,7 +199,7 @@ open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOper
             execOps.exec { exec ->
                 exec.commandLine = compileCommand
                 exec.workingDir = rustSourceFile
-                exec.environment.putAll(environment.joinValues())
+                exec.environment.putAll(mergeEnvironment())
             }
         } catch (e: Exception) {
             throw RuntimeException("cargo-ndk failed to run, please check the error message: $errorStream")
@@ -186,7 +208,7 @@ open class CargoNDKCompileTask @Inject constructor(private val execOps: ExecOper
 
     @TaskAction
     fun compile() {
-        cargoNDKCompile(
+        cargoNdkCompile(
             cargoToml = cargoToml,
             abiFilters = abiFilters,
             variantName = variantName,

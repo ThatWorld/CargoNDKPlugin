@@ -1,6 +1,6 @@
 package io.github.thatworld.cargondk.plugin
 
-open class CargoNDKExtension {
+open class CargoNdkExtension {
 
     /**
      * The path to the Rust source code directory.
@@ -77,4 +77,31 @@ open class CargoNDKExtension {
      * Generally speaking, release execution speed is faster, which makes it easier for you to test performance, but debug versions retain more debugging information, which is more helpful during debugging。
      */
     var release: Boolean = false
+
+    /**
+     * The target ABIs to build for.
+     * This is a set of ABI strings that specify the architectures to build for.
+     * The default value includes the most common ABIs: "arm64-v8a", "armeabi-v7a", "x86_64", and "x86".
+     * You can modify this set to include only the ABIs you need for your application.
+     *
+     * more please see: https://developer.android.com/ndk/guides/abis
+     */
+    var abiFilters: Set<String> = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+    /**
+     * The version of the NDK to use for building the Rust code.
+     * The environment variable `ANDROID-HOME` must be set in order to search for NDKs in the path `$ANDROID-HOME/ndk/$ndkVersion`.
+     *
+     * Priority is lower than `ndkPath`.
+     */
+    var ndkVersion: String? = null
+
+    /**
+     * The path to the NDK to use for building the Rust code.
+     * If not set, the plugin will try to find the NDK in the path specified by the `ANDROID_NDK_HOME` environment variable.
+     * If `ANDROID_NDK_HOME` is not set, It will do nothing.
+     *
+     * Priority is higher than `ndkVersion`.
+     */
+    var ndkPath: String? = null
 }

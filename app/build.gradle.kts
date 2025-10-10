@@ -1,13 +1,12 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("io.github.thatworld.cargondk") version "0.0.7"
+    id("io.github.thatworld.cargondk") version "0.0.9"
 }
 
 cargoNdk {
+    ndkVersion = "26.1.10909125"
+    abiFilters = setOf("arm64-v8a"/*, "armeabi-v7a" , "x86_64", "x86" */)
     environment["RUSTFLAGS"] += listOf(
         "--remap-path-prefix ${project.rootDir}=",
         "--remap-path-prefix ${System.getenv("CARGO_HOME")}=",
@@ -27,10 +26,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // ndk {
-        //     abiFilters += listOf("arm64-v8a"/*, "armeabi-v7a" , "x86_64", "x86" */)
-        // }
     }
 
     buildTypes {
@@ -42,11 +37,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlin {
-        compilerOptions {
-            jvmTarget = JvmTarget.JVM_11
-        }
     }
     buildFeatures {
         compose = true

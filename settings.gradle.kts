@@ -21,6 +21,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CargoNDKPlugin"
+rootProject.name = "CargoNdkPlugin"
 include(":app")
 include(":cargo-ndk-plugin")

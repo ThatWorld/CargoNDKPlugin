@@ -29,13 +29,13 @@ gradlePlugin {
     plugins {
         create("cargo-ndk-plugin") {
             id = "io.github.thatworld.cargondk"
-            implementationClass = "io.github.thatworld.cargondk.plugin.CargoNDKPlugin"
+            implementationClass = "io.github.thatworld.cargondk.plugin.CargoNdkPlugin"
         }
     }
 }
 
 mavenPublishing {
-    coordinates("io.github.thatworld", "cargondk", "0.0.8")
+    coordinates("io.github.thatworld", "cargondk", "0.0.9")
 
     pom {
         name.set("cargo-ndk-plugin")

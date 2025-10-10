@@ -11,7 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.cargo.ndk.plugin.ui.theme.CargoNDKPluginTheme
+import io.github.cargo.ndk.plugin.ui.theme.CargoNdkPluginTheme
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            CargoNDKPluginTheme {
+            CargoNdkPluginTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Greeting(
                         name = helloFromNative(),
@@ -49,7 +49,7 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 fun GreetingPreview() {
-    CargoNDKPluginTheme {
+    CargoNdkPluginTheme {
         Greeting("Android")
     }
 }
