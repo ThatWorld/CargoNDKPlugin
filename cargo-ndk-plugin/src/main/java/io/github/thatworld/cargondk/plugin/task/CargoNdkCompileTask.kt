@@ -1,222 +1,144 @@
 package io.github.thatworld.cargondk.plugin.task
 
-import io.github.thatworld.cargondk.plugin.EnvironmentMap
-import io.github.thatworld.cargondk.plugin.bean.CargoToml
+import io.github.thatworld.cargondk.plugin.CargoNdkConventions
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
-import java.io.ByteArrayOutputStream
-import java.io.File
+import java.util.Properties
 import javax.inject.Inject
 
-open class CargoNdkCompileTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
+abstract class CargoNdkCompileTask @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
     @get:Input
-    lateinit var variantName: String
-
-    @get:Input
-    lateinit var abiFilters: Set<String>
-
-    @get:InputDirectory
-    lateinit var rustSourceFile: File
-
-    @get:InputFile
-    lateinit var manifestFile: File
-
-    @get:OutputDirectory
-    lateinit var outputFile: File
+    abstract val buildProfile: Property<String>
 
     @get:Input
-    var platform: Int = 21
-
-    @get:Input
-    lateinit var environment: EnvironmentMap
-
-    @get:Input
-    lateinit var args: Set<String>
-
-    @get:Input
-    lateinit var ndkVersion: String
-
-    @get:Input
-    lateinit var ndkPath: String
+    abstract val abiFilters: SetProperty<String>
 
     @get:Internal
-    lateinit var cargoToml: CargoToml
+    abstract val rustSourceDirectory: DirectoryProperty
 
-    /**
-     * Merge the environment variables for the cargo-ndk command.
-     */
-    private fun mergeEnvironment(): Map<String, String> {
-        if (ndkPath.trim().isNotEmpty()) {
-            environment["ANDROID_NDK_HOME"] = listOf(ndkPath)
-        } else {
-            val androidHome = System.getenv("ANDROID_HOME")
-            if (androidHome != null) {
-                environment["ANDROID_NDK_HOME"] = listOf("$androidHome${File.separator}ndk${File.separator}$ndkVersion")
-            }
-        }
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val rustSources: ConfigurableFileCollection
 
-        return environment.joinValues()
-    }
+    @get:InputFile
+    abstract val manifestFile: RegularFileProperty
 
-    /**
-     * Compile the Rust project using cargo-ndk.
-     * This function checks if cargo and cargo-ndk are installed, installs them if necessary,
-     * checks for required targets, and runs the cargo-ndk command to compile the project.
-     */
-    fun cargoNdkCompile(
-        cargoToml: CargoToml,
-        abiFilters: Set<String>,
-        variantName: String,
-        rustSourceFile: File,
-        manifestFile: File,
-        outputFile: File,
-        platform: Int,
-        args: Set<String>,
-    ) {
-        val errorStream = ByteArrayOutputStream()
-        val standardStream = ByteArrayOutputStream()
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
 
-        // Check if cargo is installed
-        try {
-            errorStream.reset()
-            standardStream.reset()
-            execOps.exec { exec ->
-                exec.commandLine = listOf("cargo", "--version")
-                exec.errorOutput = errorStream
-                exec.standardOutput = standardStream
-            }
-        } catch (e: Exception) {
-            throw RuntimeException("cargo not found, did you install rust? https://www.rust-lang.org/tools/install")
-        }
+    @get:Input
+    abstract val platform: Property<Int>
 
-        // Check if cargo-ndk is installed
-        try {
-            errorStream.reset()
-            standardStream.reset()
-            execOps.exec { exec ->
-                exec.commandLine = listOf("cargo", "ndk", "--version")
-                exec.errorOutput = errorStream
-                exec.standardOutput = standardStream
-            }
-        } catch (e: Exception) {
-            println("installing cargo-ndk...")
-            execOps.exec { exec ->
-                exec.commandLine = listOf("cargo", "install", "cargo-ndk")
-                exec.errorOutput = System.err
-                exec.standardOutput = System.out
-            }
-        }
+    @get:Input
+    abstract val cargoCommand: ListProperty<String>
 
-        // Parse the output to find required targets
-        val targets = mutableMapOf(
-            "arm64-v8a" to "aarch64-linux-android",
-            "armeabi-v7a" to "armv7-linux-androideabi",
-            "x86_64" to "x86_64-linux-android",
-            "x86" to "i686-linux-android",
-        ).run {
-            if (abiFilters.isNotEmpty()) {
-                filter {
-                    abiFilters.contains(it.key)
-                }
-            } else {
-                this
-            }
-        }.toMutableMap()
+    @get:Input
+    abstract val rustupCommand: ListProperty<String>
 
-        // Check if toolchains are installed
-        try {
-            errorStream.reset()
-            standardStream.reset()
-            execOps.exec { exec ->
-                exec.commandLine = listOf("rustup", "target", "list")
-                exec.errorOutput = errorStream
-                exec.standardOutput = standardStream
-            }
+    @get:Input
+    abstract val bootstrapToolchain: Property<Boolean>
 
-            val requiredTargets = mutableListOf<String>()
-            val entries = targets.entries
-            val lines = standardStream.toString().trim().split('\n')
-            for (line in lines) {
-                if (line.contains("(installed)")) continue
-                val firstOrNull = entries.firstOrNull { line.contains(it.value) }
-                if (firstOrNull != null) requiredTargets.add(firstOrNull.value)
-            }
+    @get:Input
+    abstract val environment: MapProperty<String, List<String>>
 
-            // If there are any missing targets, install them
-            if (requiredTargets.isNotEmpty()) {
-                println(
-                    "installing missing targets: ${requiredTargets.joinToString(", ")}...\n" +
-                            "If the speed is slow, you can also run `rustup target add ${requiredTargets.joinToString(" ")}` manually to install them."
-                )
-                execOps.exec { exec ->
-                    exec.commandLine = listOf("rustup", "target", "add") + requiredTargets
-                }
-            }
-        } catch (e: Exception) {
-            throw RuntimeException("rustup not found, did you install rust? https://www.rust-lang.org/tools/install")
-        }
+    @get:Input
+    abstract val args: ListProperty<String>
 
-        // Run cargo-ndk to compile the project
-        try {
-            errorStream.reset()
-            standardStream.reset()
+    @get:Input
+    @get:Optional
+    abstract val ndkVersion: Property<String>
 
-            val compileCommand = mutableListOf("cargo", "ndk")
+    @get:Input
+    @get:Optional
+    abstract val ndkPath: Property<String>
 
-            // --target
-            compileCommand += targets.keys.flatMap { target -> listOf("--target", target) }
-
-            // --out-dir
-            compileCommand += listOf("--output-dir", outputFile.absolutePath)
-
-            // --platform
-            compileCommand += listOf("--platform", "$platform")
-
-            // --manifest-path
-            compileCommand += listOf(
-                "--manifest-path",
-                manifestFile.absolutePath
-            )
-
-            // args
-            compileCommand += args
-
-            // build
-            compileCommand += if (variantName == "release") {
-                listOf("build", "--release")
-            } else {
-                listOf("build")
-            }
-
-            println("Running cargo-ndk with command: `${compileCommand.joinToString(" ")}`")
-
-            execOps.exec { exec ->
-                exec.commandLine = compileCommand
-                exec.workingDir = rustSourceFile
-                exec.environment.putAll(mergeEnvironment())
-            }
-        } catch (e: Exception) {
-            throw RuntimeException("cargo-ndk failed to run, please check the error message: $errorStream")
-        }
+    init {
+        ndkVersion.convention("")
+        ndkPath.convention("")
+        cargoCommand.convention(CargoNdkConventions.defaultCargoCommand)
+        rustupCommand.convention(CargoNdkConventions.defaultRustupCommand)
+        bootstrapToolchain.convention(CargoNdkConventions.defaultBootstrapToolchain)
     }
 
     @TaskAction
     fun compile() {
-        cargoNdkCompile(
-            cargoToml = cargoToml,
-            abiFilters = abiFilters,
-            variantName = variantName,
-            rustSourceFile = rustSourceFile,
-            manifestFile = manifestFile,
-            outputFile = outputFile,
-            platform = platform,
-            args = args,
+        val executionPlan = CargoNdkExecutionPlanner(
+            environmentResolver = CargoNdkEnvironmentResolver(sdkRoot = resolveAndroidSdkRoot())
+        ).plan(toCompileInput())
+        val commandRunner = CargoCommandRunner(execOps)
+
+        if (bootstrapToolchain.get()) {
+            RustToolchainBootstrapper(
+                commandRunner = commandRunner,
+                logger = logger,
+                cargoCommand = cargoCommand.get(),
+                rustupCommand = rustupCommand.get(),
+            ).ensurePrerequisites(executionPlan.targets)
+        }
+
+        logger.lifecycle("Running cargo-ndk with command: `${executionPlan.compileCommand.joinToString(" ")}`")
+
+        try {
+            commandRunner.stream(
+                commandLine = executionPlan.compileCommand,
+                workingDir = executionPlan.workingDirectory,
+                environment = executionPlan.environmentVariables,
+            )
+        } catch (e: Exception) {
+            throw RuntimeException("cargo-ndk failed to run. See command output above.", e)
+        }
+    }
+
+    private fun toCompileInput(): CargoNdkCompileInput {
+        return CargoNdkCompileInput(
+            buildProfile = buildProfile.get(),
+            abiFilters = abiFilters.get(),
+            rustSourceDirectory = rustSourceDirectory.get().asFile,
+            manifestFile = manifestFile.get().asFile,
+            outputDirectory = outputDirectory.get().asFile,
+            platform = platform.get(),
+            cargoCommand = cargoCommand.get(),
+            rustupCommand = rustupCommand.get(),
+            environment = environment.get(),
+            args = args.get(),
+            ndkVersion = ndkVersion.orNull,
+            ndkPath = ndkPath.orNull,
         )
+    }
+
+    private fun resolveAndroidSdkRoot(): String? {
+        System.getenv("ANDROID_SDK_ROOT")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        System.getenv("ANDROID_HOME")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+
+        val localProperties = project.rootProject.file("local.properties")
+        if (!localProperties.isFile) {
+            return null
+        }
+
+        return localProperties.inputStream().use { input ->
+            Properties().apply { load(input) }
+                .getProperty("sdk.dir")
+                ?.takeIf { it.isNotBlank() }
+        }
     }
 }

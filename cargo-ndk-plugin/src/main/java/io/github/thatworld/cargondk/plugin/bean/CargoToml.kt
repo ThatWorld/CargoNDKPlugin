@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CargoToml(
+internal data class CargoToml(
     val `package`: Package,
     val lib: Lib,
 ) {
