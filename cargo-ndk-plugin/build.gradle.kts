@@ -2,9 +2,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("java-gradle-plugin")
-    id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.vanniktech.maven.publish")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.maven.publish)
     id("signing")
 }
 
@@ -23,6 +23,8 @@ dependencies {
     implementation(libs.android.tools.gradle)
     implementation(libs.ktoml.core)
     implementation(libs.ktoml.file)
+    testImplementation(gradleTestKit())
+    testImplementation(libs.junit)
 }
 
 gradlePlugin {
@@ -30,12 +32,14 @@ gradlePlugin {
         create("cargo-ndk-plugin") {
             id = "io.github.thatworld.cargondk"
             implementationClass = "io.github.thatworld.cargondk.plugin.CargoNdkPlugin"
+            displayName = "Cargo NDK Plugin"
+            description = "A Gradle plugin for compiling Rust Android JNI libraries with cargo-ndk."
         }
     }
 }
 
 mavenPublishing {
-    coordinates("io.github.thatworld", "cargondk", "0.0.9")
+    coordinates("io.github.thatworld", "cargondk", "0.0.10")
 
     pom {
         name.set("cargo-ndk-plugin")
