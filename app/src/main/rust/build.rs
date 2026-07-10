@@ -1,7 +1,3 @@
-use std::env;
-
 fn main() {
-    for ele in env::vars() {
-        println!("cargo:warning={}={}", ele.0, ele.1);
-    }
+    // Intentionally empty: the sample crate does not require custom build steps.
 }

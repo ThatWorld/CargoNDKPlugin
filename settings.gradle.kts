@@ -1,4 +1,6 @@
 pluginManagement {
+    includeBuild("cargo-ndk-plugin")
+
     repositories {
         google {
             content {
@@ -23,4 +25,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "CargoNdkPlugin"
 include(":app")
-include(":cargo-ndk-plugin")
